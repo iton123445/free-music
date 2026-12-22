@@ -120,7 +120,7 @@ fun Modifier.frosted(state: HazeState, shape: Shape): Modifier = clip(shape)
             backgroundColor = Night,
             tint = HazeTint(
                 // Phones older than Android 12 cannot blur, so they get a more solid panel.
-                if (Build.VERSION.SDK_INT >= 31) Color(0xFF3B3266).copy(alpha = 0.42f)
+                if (Build.VERSION.SDK_INT >= 31) Color(0xFF2A2250).copy(alpha = 0.68f)
                 else Color(0xFF2B2350).copy(alpha = 0.95f),
             ),
             blurRadius = 28.dp,

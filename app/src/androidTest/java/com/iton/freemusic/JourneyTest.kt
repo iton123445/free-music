@@ -55,6 +55,7 @@ class JourneyTest {
         rule.waitUntilAtLeastOneExists(hasText("8,917") and hasClickAction(), 10_000)
         rule.onAllNodesWithText("8,917").onFirst().performClick()
         rule.waitUntil(20_000) { position() > 1_000 }
+        SystemClock.sleep(2_000)
         shot("3-library")
 
         rule.onNode(hasText("Tupolev") and hasText("8,917") and hasClickLabel("Open player")).performClick()
