@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -25,7 +27,7 @@ android {
             create("release") {
                 val key = layout.buildDirectory.file("signing.p12").get().asFile
                 key.parentFile.mkdirs()
-                key.writeBytes(java.util.Base64.getMimeDecoder().decode(signing.substringAfter(':')))
+                key.writeBytes(Base64.getMimeDecoder().decode(signing.substringAfter(':')))
                 storeFile = key
                 storeType = "pkcs12"
                 storePassword = signing.substringBefore(':')
