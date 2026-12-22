@@ -1,0 +1,112 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.9.4 }
+      - name: Unit tests and lint
+        shell: bash
+        run: |
+          mkdir -p results
+          gradle --continue testDebugUnitTest lintDebug 2>&1 | tee results/check.txt
+      - if: always()
+        run: cp app/build/reports/lint-results-debug.txt app/build/test-results/testDebugUnitTest/*.xml results/ || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: results-check, path: results }
+
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 9.9.4 }
+      - name: Build
+        shell: bash
+        env:
+          APK_SIGNING: ${{ secrets.APK_SIGNING }}
+        run: |
+          mkdir -p results
+          gradle assembleDebug assembleDebugAndroidTest assembleRelease 2>&1 | tee results/build.txt
+          ls -l app/build/outputs/apk/*/*.apk | tee -a results/build.txt
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Test on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash .github/device-test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: results-device, path: results }
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: app/build/outputs/apk/release/app-release.apk }
+
+  # Logs and screenshots, readable with plain git: git fetch origin ci-results
+  results:
+    needs: [check, device]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: results-*, path: out }
+      - run: |
+          echo "${{ github.sha }} check=${{ needs.check.result }} device=${{ needs.device.result }}" > out/summary.txt
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git checkout --orphan ci-results
+          git rm -rfq --cached .
+          git add -f out
+          git commit -qm "Results for ${{ github.sha }}"
+          git push -f origin ci-results
+
+  release:
+    needs: [check, device]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNED: ${{ secrets.APK_SIGNING != '' }}
+    steps:
+      - if: env.SIGNED != 'true'
+        run: echo "::warning::No APK_SIGNING secret, so no release was made. See README."
+      - if: env.SIGNED == 'true'
+        uses: actions/download-artifact@v4
+        with: { name: apk }
+      - if: env.SIGNED == 'true'
+        run: |
+          mv app-release.apk free-music.apk
+          gh release create "v1.0.${{ github.run_number }}" free-music.apk --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" --title "Free Music 1.0.${{ github.run_number }}" \
+            --notes "Download free-music.apk on your phone and tap it to install."
