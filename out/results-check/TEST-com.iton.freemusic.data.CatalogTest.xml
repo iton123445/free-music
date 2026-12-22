@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.iton.freemusic.data.CatalogTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-22T13:43:37.743Z" hostname="runnervmee2he" time="0.074">
+  <properties/>
+  <testcase name="durations" classname="com.iton.freemusic.data.CatalogTest" time="0.012"/>
+  <testcase name="skips private files" classname="com.iton.freemusic.data.CatalogTest" time="0.015"/>
+  <testcase name="search reads lists and fills in missing fields" classname="com.iton.freemusic.data.CatalogTest" time="0.01"/>
+  <testcase name="typed text cannot act as a search operator" classname="com.iton.freemusic.data.CatalogTest" time="0.025"/>
+  <testcase name="keeps one version of each song, preferring the original" classname="com.iton.freemusic.data.CatalogTest" time="0.006"/>
+  <testcase name="licenses" classname="com.iton.freemusic.data.CatalogTest" time="0.0"/>
+  <testcase name="download address escapes awkward names" classname="com.iton.freemusic.data.CatalogTest" time="0.001"/>
+  <testcase name="symbols only means no search words" classname="com.iton.freemusic.data.CatalogTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
