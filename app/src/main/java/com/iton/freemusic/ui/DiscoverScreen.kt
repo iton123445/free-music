@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -92,17 +93,17 @@ private fun Results(model: MainViewModel, grid: LazyGridState) {
         }
         items(state.albums, key = CatalogAlbum::id) { album ->
             Column(
-                Modifier.clip(MaterialTheme.shapes.large).clickable { model.openAlbum(album) },
+                Modifier.clip(RoundedCornerShape(24.dp)).clickable { model.openAlbum(album) }.padding(bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Cover(album.artUrl, Modifier.fillMaxWidth().aspectRatio(1f), corner = 24.dp)
                 Text(
                     album.title, style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp),
                 )
                 Text(
                     album.artist, style = MaterialTheme.typography.bodyMedium, color = Quiet,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
         }
