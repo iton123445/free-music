@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.iton.freemusic.data.LinksTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-29T15:57:16.344Z" hostname="runnervmee2he" time="0.408">
+  <properties/>
+  <testcase name="a short link that leads to a streaming service is handed over" classname="com.iton.freemusic.data.LinksTest" time="0.022"/>
+  <testcase name="archive items without a free license are refused by every address" classname="com.iton.freemusic.data.LinksTest" time="0.044"/>
+  <testcase name="a free archive album lists its songs" classname="com.iton.freemusic.data.LinksTest" time="0.01"/>
+  <testcase name="streaming services are handed over without a single request" classname="com.iton.freemusic.data.LinksTest" time="0.02"/>
+  <testcase name="a missing archive item is explained" classname="com.iton.freemusic.data.LinksTest" time="0.005"/>
+  <testcase name="similar names are not mistaken for a streaming service" classname="com.iton.freemusic.data.LinksTest" time="0.001"/>
+  <testcase name="a podcast feed lists its episodes" classname="com.iton.freemusic.data.LinksTest" time="0.044"/>
+  <testcase name="live radio is refused" classname="com.iton.freemusic.data.LinksTest" time="0.009"/>
+  <testcase name="file endings" classname="com.iton.freemusic.data.LinksTest" time="0.001"/>
+  <testcase name="archive addresses" classname="com.iton.freemusic.data.LinksTest" time="0.005"/>
+  <testcase name="an audio file is one song" classname="com.iton.freemusic.data.LinksTest" time="0.003"/>
+  <testcase name="a download that is forwarded to a streaming service is dropped" classname="com.iton.freemusic.data.LinksTest" time="0.005"/>
+  <testcase name="finds the link in shared text" classname="com.iton.freemusic.data.LinksTest" time="0.002"/>
+  <testcase name="a podcast page leads to its feed" classname="com.iton.freemusic.data.LinksTest" time="0.101"/>
+  <testcase name="ordinary pages, broken feeds and dead links are explained" classname="com.iton.freemusic.data.LinksTest" time="0.096"/>
+  <testcase name="an archive link to one file gives that song" classname="com.iton.freemusic.data.LinksTest" time="0.011"/>
+  <testcase name="feeds cannot read other files" classname="com.iton.freemusic.data.LinksTest" time="0.014"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
