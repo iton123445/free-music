@@ -4,10 +4,16 @@ set -uo pipefail
 out=results; mkdir -p "$out"; status=0
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-timeout 420 adb shell am instrument -w com.iton.freemusic.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/journey.txt"
-grep -q '^OK (1 test)' "$out/journey.txt" || status=1
+run() { # <class> <number of tests> <seconds>
+  timeout "$3" adb shell am instrument -w -e class "com.iton.freemusic.$1" \
+    com.iton.freemusic.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/journey-$1.txt"
+  grep -q "^OK ($2 test" "$out/journey-$1.txt" || status=1
+}
+# The journey needs an empty library, so it goes first.
+run JourneyTest 1 420
+run LinkTest 4 720
 adb pull /sdcard/Android/data/com.iton.freemusic/files/. "$out/" || true
-[ $status = 0 ] || adb logcat -d -t 1500 > "$out/journey-logcat.txt"
+[ $status = 0 ] || adb logcat -d -t 4000 > "$out/journey-logcat.txt"
 
 adb uninstall com.iton.freemusic
 adb logcat -c

@@ -79,15 +79,28 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val app = applicationContext.musicApp
         val song = songFromJson(JSONObject(inputData.getString("song") ?: return@withContext Result.failure()))
         val url = song.streamUrl ?: return@withContext Result.failure()
-        val fileName = fileNameFor(song.id, "mp3")
+        val fileName = fileNameFor(song.id, audioExtension(url) ?: "mp3")
+        val file = File(app.store.musicDir, fileName)
         try {
-            app.http.downloadTo(url, File(app.store.musicDir, fileName)) { progress ->
+            app.http.downloadTo(url, file) { progress ->
                 setProgress(workDataOf("progress" to progress))
             }
         } catch (_: GoneException) {
             return@withContext Result.failure()
         } catch (_: IOException) {
             return@withContext if (runAttemptCount + 1 >= MAX_ATTEMPTS) Result.failure() else Result.retry()
+        }
+        val named = try {
+            when {
+                song.id.startsWith(FILE_LINK) -> readTags(song.id, song.title, file, app.store.artDir)
+                song.id.startsWith(PODCAST) ->
+                    song.copy(durationMs = readTags(song.id, song.title, file, artDir = null).durationMs)
+                else -> song
+            }
+        } catch (_: IOException) {
+            // The server sent something that isn't audio, such as an error page.
+            file.delete()
+            return@withContext Result.failure()
         }
         val artUrl = song.artUrl
         val artName = artUrl?.let { fileNameFor(it, "jpg") }
@@ -100,9 +113,10 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             }
         }
         app.store.add(
-            song.copy(
+            named.copy(
                 file = fileName,
-                artFile = artName?.takeIf { art?.exists() == true },
+                artFile = artName?.takeIf { art?.exists() == true } ?: named.artFile,
+                streamUrl = url,
                 addedAt = System.currentTimeMillis(),
             ),
         )
@@ -110,7 +124,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 }
 
-/** The file is not in the catalog any more, so trying again will not help. */
+/** The file is gone or not ours to take, so trying again will not help. */
 class GoneException(code: Int) : IOException("Server answered $code")
 
 /** Writes to a side file first, so [target] only ever exists complete. */
@@ -118,6 +132,8 @@ internal suspend fun OkHttpClient.downloadTo(url: String, target: File, onProgre
     val part = File(target.path + ".part")
     try {
         newCall(Request.Builder().url(url).build()).execute().use { response ->
+            // A link that forwards to a streaming service is still that service's music.
+            if (streamingApp(response.request.url.host) != null) throw GoneException(response.code)
             if (response.code in setOf(401, 403, 404, 410)) throw GoneException(response.code)
             if (!response.isSuccessful) throw IOException("Server answered ${response.code}")
             val total = response.body.contentLength()

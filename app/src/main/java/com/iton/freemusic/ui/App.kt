@@ -62,7 +62,7 @@ import dev.chrisbanes.haze.hazeSource
 enum class Tab(val label: String, val icon: ImageVector) {
     Discover("Discover", Icons.Rounded.Explore),
     Library("Library", Icons.Rounded.LibraryMusic),
-    Import("Import", Icons.Rounded.Add),
+    Import("Add", Icons.Rounded.Add),
 }
 
 @Composable
@@ -75,6 +75,12 @@ fun App(model: MainViewModel = viewModel()) {
     val screens = rememberSaveableStateHolder()
 
     LaunchedEffect(Unit) { model.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        model.shared.collect {
+            playerOpen = false
+            tab = Tab.Import
+        }
+    }
     LaunchedEffect(player.current == null) { if (player.current == null) playerOpen = false }
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -86,7 +92,7 @@ fun App(model: MainViewModel = viewModel()) {
                         when (shown) {
                             Tab.Discover -> DiscoverScreen(model, active = !playerOpen)
                             Tab.Library -> LibraryScreen(model, active = !playerOpen) { tab = it }
-                            Tab.Import -> ImportScreen(model)
+                            Tab.Import -> ImportScreen(model, active = !playerOpen)
                         }
                     }
                 }
@@ -95,6 +101,7 @@ fun App(model: MainViewModel = viewModel()) {
                 tab, player, behindDock,
                 onTab = {
                     if (it == Tab.Discover && tab == Tab.Discover) model.closeAlbum()
+                    if (it == Tab.Import && tab == Tab.Import) model.closeLink()
                     tab = it
                 },
                 onOpen = { playerOpen = true },

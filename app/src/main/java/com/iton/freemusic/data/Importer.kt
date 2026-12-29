@@ -67,7 +67,7 @@ class Importer(private val context: Context, private val store: LibraryStore) {
         val song = try {
             val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open $name")
             input.use { from -> part.outputStream().use { from.copyTo(it) } }
-            readTags(id, name, part).copy(file = target.name)
+            readTags(id, titleFromFileName(name), part, store.artDir).copy(file = target.name)
         } catch (e: IOException) {
             part.delete()
             throw e
@@ -87,32 +87,35 @@ class Importer(private val context: Context, private val store: LibraryStore) {
         }
         return (uri.lastPathSegment ?: "Untitled") to 0L
     }
+}
 
-    private fun readTags(id: String, name: String, file: File): Song {
-        val tags = MediaMetadataRetriever()
-        try {
-            tags.setDataSource(file.path)
-            fun tag(key: Int) = tags.extractMetadata(key)?.trim()?.ifEmpty { null }
-            if (tag(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == null) throw IOException("$name has no audio")
-            val art = tags.embeddedPicture?.let { bytes ->
-                fileNameFor(id, "jpg").also { File(store.artDir, it).writeBytes(bytes) }
+/** Reads the names stored inside an audio file. The cover is kept only when there is an [artDir]. */
+internal fun readTags(id: String, fallbackTitle: String, file: File, artDir: File?): Song {
+    val tags = MediaMetadataRetriever()
+    try {
+        tags.setDataSource(file.path)
+        fun tag(key: Int) = tags.extractMetadata(key)?.trim()?.ifEmpty { null }
+        if (tag(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == null) throw IOException("$fallbackTitle has no audio")
+        val art = artDir?.let { dir ->
+            tags.embeddedPicture?.let { bytes ->
+                fileNameFor(id, "jpg").also { File(dir, it).writeBytes(bytes) }
             }
-            return Song(
-                id = id,
-                title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: titleFromFileName(name),
-                artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: "Unknown artist",
-                album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: "Unknown album",
-                durationMs = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0,
-                track = tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-                    ?.substringBefore('/')?.toIntOrNull() ?: 0,
-                artFile = art,
-                addedAt = System.currentTimeMillis(),
-            )
-        } catch (e: RuntimeException) {
-            // MediaMetadataRetriever reports unreadable files this way.
-            throw IOException("Cannot read $name", e)
-        } finally {
-            tags.release()
         }
+        return Song(
+            id = id,
+            title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: fallbackTitle,
+            artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: "Unknown artist",
+            album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: "Unknown album",
+            durationMs = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0,
+            track = tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+                ?.substringBefore('/')?.toIntOrNull() ?: 0,
+            artFile = art,
+            addedAt = System.currentTimeMillis(),
+        )
+    } catch (e: RuntimeException) {
+        // MediaMetadataRetriever reports unreadable files this way.
+        throw IOException("Cannot read $fallbackTitle", e)
+    } finally {
+        tags.release()
     }
 }

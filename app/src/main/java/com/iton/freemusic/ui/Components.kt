@@ -179,7 +179,16 @@ fun GlassButton(
 }
 
 @Composable
-fun SearchField(value: String, hint: String, onChange: (String) -> Unit, onSearch: () -> Unit = {}, onClear: () -> Unit) {
+fun SearchField(
+    value: String,
+    hint: String,
+    onChange: (String) -> Unit,
+    onSearch: () -> Unit = {},
+    icon: ImageVector = Icons.Rounded.Search,
+    clearLabel: String = "Clear search",
+    keyboard: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    onClear: () -> Unit,
+) {
     val focus = LocalFocusManager.current
     BasicTextField(
         value = value,
@@ -187,21 +196,21 @@ fun SearchField(value: String, hint: String, onChange: (String) -> Unit, onSearc
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White),
         cursorBrush = SolidColor(Apricot),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); onSearch() }),
+        keyboardOptions = keyboard,
+        keyboardActions = KeyboardActions { focus.clearFocus(); onSearch() },
         modifier = Modifier.fillMaxWidth(),
     ) { field ->
         Row(
             Modifier.glass(RoundedCornerShape(18.dp)).heightIn(min = 54.dp).padding(start = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Search, null, tint = Quiet)
+            Icon(icon, null, tint = Quiet)
             Box(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 if (value.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = Quiet)
                 field()
             }
             if (value.isNotEmpty()) {
-                IconButton({ focus.clearFocus(); onClear() }) { Icon(Icons.Rounded.Close, "Clear search") }
+                IconButton({ focus.clearFocus(); onClear() }) { Icon(Icons.Rounded.Close, clearLabel) }
             }
         }
     }

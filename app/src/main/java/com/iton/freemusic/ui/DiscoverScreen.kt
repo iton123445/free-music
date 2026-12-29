@@ -61,7 +61,13 @@ fun DiscoverScreen(model: MainViewModel, active: Boolean) {
         Results(model, grid)
     } else {
         BackHandler(active) { model.closeAlbum() }
-        AlbumDetail(model, open)
+        SongPage(
+            model, open.album.title, open.album.artist, open.album.artUrl,
+            note = open.detail?.let { "Free to download, ${licenseName(it.license)}" },
+            songs = open.detail?.songs,
+            onBack = model::closeAlbum,
+            onRetry = { model.openAlbum(open.album) }.takeIf { open.failed },
+        )
     }
 }
 
@@ -123,12 +129,23 @@ private fun Results(model: MainViewModel, grid: LazyGridState) {
 @Composable
 private fun Loading() = Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { CircularProgressIndicator() }
 
+/** Songs that can be downloaded, from the catalog or from a link. [songs] is null while they load. */
 @Composable
-private fun AlbumDetail(model: MainViewModel, state: AlbumState) {
+fun SongPage(
+    model: MainViewModel,
+    title: String,
+    artist: String,
+    art: String?,
+    note: String?,
+    songs: List<Song>?,
+    onBack: () -> Unit,
+    podcast: Boolean = false,
+    onRetry: (() -> Unit)? = null,
+) {
     val library by model.library.collectAsStateWithLifecycle()
     val downloads by model.downloadStates.collectAsStateWithLifecycle()
     val player by model.player.state.collectAsStateWithLifecycle()
-    val songs = state.detail?.songs.orEmpty()
+    val list = songs.orEmpty()
     LazyColumn(
         contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -136,48 +153,45 @@ private fun AlbumDetail(model: MainViewModel, state: AlbumState) {
     ) {
         item {
             Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ScreenTitle(state.album.title, onBack = model::closeAlbum)
+                ScreenTitle(title, onBack = onBack)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Cover(state.album.artUrl, 132.dp, corner = 28.dp)
+                    Cover(art, 132.dp, corner = 28.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(state.album.artist, style = MaterialTheme.typography.titleMedium)
-                        if (state.detail != null) {
+                        Text(artist, style = MaterialTheme.typography.titleMedium)
+                        if (songs != null && !podcast) {
                             Text(songCount(songs.size), style = MaterialTheme.typography.bodyMedium, color = Quiet)
-                            Text(
-                                "Free to download, ${licenseName(state.detail.license)}",
-                                style = MaterialTheme.typography.bodyMedium, color = Quiet,
-                            )
                         }
+                        if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = Quiet)
                     }
                 }
-                if (songs.isNotEmpty()) {
-                    val all = songs.all { it.id in library.byId }
+                if (list.isNotEmpty() && !podcast) {
+                    val all = list.all { it.id in library.byId }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GlassButton("Play", Icons.Rounded.PlayArrow, { model.player.play(songs, 0) }, Modifier.weight(1f), primary = true)
+                        GlassButton("Play", Icons.Rounded.PlayArrow, { model.player.play(list, 0) }, Modifier.weight(1f), primary = true)
                         GlassButton(
                             if (all) "Downloaded" else "Download all",
                             if (all) Icons.Rounded.Check else Icons.Rounded.Download,
-                            { model.downloadAll(songs) }, Modifier.weight(1f), enabled = !all,
+                            { model.downloadAll(list) }, Modifier.weight(1f), enabled = !all,
                         )
                     }
                 }
             }
         }
         when {
-            state.failed -> item {
+            onRetry != null -> item {
                 Notice("Can't load this album", "Check your connection and try again.") {
-                    GlassButton("Try again", Icons.Rounded.Refresh, { model.openAlbum(state.album) })
+                    GlassButton("Try again", Icons.Rounded.Refresh, onRetry)
                 }
             }
-            state.detail == null -> item { Loading() }
+            songs == null -> item { Loading() }
             songs.isEmpty() -> item { Notice("No songs here", "This album has no MP3 files.") }
         }
-        itemsIndexed(songs, key = { _, song -> song.id }) { i, song ->
+        itemsIndexed(list, key = { _, song -> song.id }) { i, song ->
             MediaRow(
                 song.title,
                 if (song.durationMs > 0) "${formatTime(song.durationMs)}  ${song.artist}" else song.artist,
                 song.artUrl,
-                onClick = { model.player.play(songs, i) },
+                onClick = { model.player.play(list, i) },
                 active = player.current?.id == song.id,
             ) {
                 DownloadButton(song, song.id in library.byId, downloads[song.id], model)

@@ -11,8 +11,10 @@ import com.iton.freemusic.data.CatalogAlbumDetail
 import com.iton.freemusic.data.Downloads
 import com.iton.freemusic.data.ImportResult
 import com.iton.freemusic.data.Importer
+import com.iton.freemusic.data.LinkResult
 import com.iton.freemusic.data.PAGE_SIZE
 import com.iton.freemusic.data.Song
+import com.iton.freemusic.data.resolveOrExplain
 import com.iton.freemusic.musicApp
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -42,10 +44,17 @@ data class AlbumState(
     val failed: Boolean = false,
 )
 
+data class LinkState(
+    val text: String = "",
+    val checking: Boolean = false,
+    val result: LinkResult? = null,
+)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = app.musicApp.store
     private val catalog = app.musicApp.catalog
     private val downloads = Downloads(app)
+    private val links = app.musicApp.links
     private val importer = Importer(app, store)
     private val settings = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -59,6 +68,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _album = MutableStateFlow<AlbumState?>(null)
     val album: StateFlow<AlbumState?> = _album
 
+    private val _link = MutableStateFlow(LinkState())
+    val link: StateFlow<LinkState> = _link
+
+    /** Fires when another app shares a link, so the right screen can come forward. */
+    private val _shared = Channel<Unit>(Channel.CONFLATED)
+    val shared = _shared.receiveAsFlow()
+
     private val _wifiOnly = MutableStateFlow(settings.getBoolean("wifiOnly", false))
     val wifiOnly: StateFlow<Boolean> = _wifiOnly
 
@@ -71,6 +87,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
     private var albumJob: Job? = null
+    private var linkJob: Job? = null
 
     init {
         viewModelScope.launch { player.errors.collect { _messages.send(it) } }
@@ -126,6 +143,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         albumJob?.cancel()
         _album.value = null
     }
+
+    fun setLink(text: String) {
+        linkJob?.cancel()
+        _link.value = LinkState(text)
+    }
+
+    /** A link to one song starts downloading at once. Anything longer shows a list to pick from. */
+    fun openLink(text: String) {
+        linkJob?.cancel()
+        _link.value = LinkState(text, checking = true)
+        linkJob = viewModelScope.launch {
+            val result = links.resolveOrExplain(text)
+            _link.value = LinkState(text, result = result)
+            if (result is LinkResult.Found && result.single) downloadAll(result.songs)
+        }
+    }
+
+    fun openShared(text: String) {
+        openLink(text)
+        _shared.trySend(Unit)
+    }
+
+    fun say(message: String) {
+        _messages.trySend(message)
+    }
+
+    fun closeLink() = setLink("")
 
     fun download(song: Song) = downloads.start(song, wifiOnly.value)
 

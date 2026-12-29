@@ -29,11 +29,18 @@ class ArchiveCatalog(private val http: OkHttpClient) {
     suspend fun search(words: String, genre: String?, page: Int): List<CatalogAlbum> =
         parseSearch(fetch(searchUrl(words, genre, page)))
 
-    suspend fun album(album: CatalogAlbum): CatalogAlbumDetail {
-        val url = HOST.toHttpUrl().newBuilder()
-            .addPathSegment("metadata").addPathSegment(album.id).build()
-        return parseAlbum(album, fetch(url))
+    suspend fun album(album: CatalogAlbum): CatalogAlbumDetail = parseAlbum(album, metadata(album.id))
+
+    /** Looks an album up by id alone. Null when the archive has no such item. */
+    suspend fun album(id: String): CatalogAlbumDetail? {
+        val json = metadata(id)
+        val about = json.optJSONObject("metadata") ?: return null
+        val album = CatalogAlbum(id, about.text("title") ?: id, about.text("creator") ?: "Unknown artist")
+        return parseAlbum(album, json)
     }
+
+    private suspend fun metadata(id: String): JSONObject =
+        fetch(HOST.toHttpUrl().newBuilder().addPathSegment("metadata").addPathSegment(id).build())
 
     private suspend fun fetch(url: HttpUrl): JSONObject = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).build()).execute().use { response ->
@@ -128,6 +135,7 @@ internal fun titleFromFileName(name: String): String = name.substringAfterLast('
 /** "http://creativecommons.org/licenses/by-nc-sa/2.0/" becomes "CC BY-NC-SA 2.0". */
 fun licenseName(url: String): String {
     val parts = url.trimEnd('/').split('/')
+    if ("publicdomain" in parts) return "public domain"
     val at = parts.indexOf("licenses")
     if (at < 0 || at + 1 >= parts.size) return "Creative Commons"
     return listOfNotNull("CC", parts[at + 1].uppercase(), parts.getOrNull(at + 2)).joinToString(" ")
